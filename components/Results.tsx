@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, type CSSProperties } from "react";
+import { playPick } from "@/lib/sound";
 import { LIMITS, type Note, type Release } from "@/lib/types";
 import { CopyButton } from "./CopyButton";
 import { Reel } from "./Reel";
@@ -9,15 +10,23 @@ import styles from "./mixtape.module.css";
 
 const NOTE_LABELS: Record<Note["kind"], string> = { pattern: "What works", do: "Do this", avoid: "Avoid" };
 const views = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const writeTime = (title: string) => 150 + title.length * 9; // milliseconds
+/** When each title is written out, in milliseconds. Each starts when the one above it is finished. */
+export function penTimes(titles: string[]) {
+  let delay = 500;
+  return titles.map((title) => {
+    const times = { delay, length: 150 + title.length * 9 };
+    delay += times.length;
+    return times;
+  });
+}
+
 const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 
 export function Results({ release }: { release: Release }) {
   const [picked, setPicked] = useState(0);
   const { titles, videos, notes, references } = release;
   const title = titles[picked];
-  // Each title starts writing when the one above it is finished.
-  const writeDelay = (i: number) => titles.slice(0, i).reduce((ms, t) => ms + writeTime(t), 500);
+  const pen = penTimes(titles);
   const description = `${release.description}\n\n${release.hashtags.join(" ")}`;
 
   return (
@@ -27,10 +36,10 @@ export function Results({ release }: { release: Release }) {
         {titles.map((text, i) => (
           <div key={text} className={styles.track}>
             <label>
-              <input type="radio" name="title" className={styles.hidden} checked={i === picked} onChange={() => setPicked(i)} />
+              <input type="radio" name="title" className={styles.hidden} checked={i === picked} onChange={() => { setPicked(i); playPick(); }} />
               <span className={styles.number}>{i + 1}</span>
               <span>
-                <span className={styles.ink} style={{ "--time": `${writeTime(text)}ms`, "--delay": `${writeDelay(i)}ms` } as CSSProperties}>
+                <span className={styles.ink} style={{ "--time": `${pen[i].length}ms`, "--delay": `${pen[i].delay}ms` } as CSSProperties}>
                   {text}
                 </span>
               </span>

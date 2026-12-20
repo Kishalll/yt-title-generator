@@ -37,7 +37,21 @@
 }
 
 .label { overflow: hidden; border-radius: 10px; color: var(--ink); background: var(--paper); }
-.label h1 { margin: 0; padding: 14px 18px; font-size: 1.5rem; line-height: 1.15; background: var(--yellow); }
+.titleStrip { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 18px; background: var(--yellow); }
+.titleStrip h1 { margin: 0; font-size: 1.5rem; line-height: 1.15; }
+
+.sound {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+}
 .fields { display: grid; gap: 14px; padding: 14px 18px 18px; }
 .fields label { font-size: 0.9rem; font-weight: 600; }
 
@@ -89,7 +103,7 @@
 .write { box-shadow: 0 6px 0 #8a1a39; }
 .write:active, .write[aria-disabled="true"] { box-shadow: 0 1px 0 #8a1a39; translate: 0 5px; }
 .write[aria-disabled="true"], .again[aria-disabled="true"] { cursor: progress; background: #a81e46; }
-.copy:active, .boxedButton:active, .edit:active, .again:active { translate: 0 2px; }
+.copy:active, .boxedButton:active, .edit:active, .again:active, .sound:active { translate: 0 2px; }
 .cassette :is(.write, textarea, select):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .label :is(textarea, select):focus-visible { outline-color: var(--ink); }
 .error { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--ink); background: var(--yellow); font-weight: 600; }
@@ -239,6 +253,7 @@
 /* Phone bar */
 
 .miniBar {
+  color: #fff;
   position: fixed;
   z-index: 1;
   right: 0;
@@ -253,6 +268,7 @@
 }
 
 .edit, .again { min-height: 48px; border-radius: 8px; color: #fff; font-weight: 600; }
+.miniBar .sound { margin-left: auto; }
 .edit { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 4px; border: 0; background: transparent; }
 .edit svg { width: 34px; }
 .again { padding: 0 20px; border: 0; background: var(--pink); }

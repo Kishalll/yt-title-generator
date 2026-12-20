@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { playCardSlide, playFlip, playPen, startTape, stopTape, warmUp } from "@/lib/sound";
 import { LIMITS, TONES, type Release, type ReleaseInput } from "@/lib/types";
 import { Reel } from "./Reel";
-import { Results } from "./Results";
+import { penTimes, Results } from "./Results";
+import { SoundButton } from "./SoundButton";
 import styles from "./mixtape.module.css";
 
 const EMPTY: ReleaseInput = { topic: "", kind: "song", tone: "Cinematic", past: "" };
@@ -14,6 +16,7 @@ const EXAMPLE: ReleaseInput = {
   past: "I Gave a Lighthouse a Voice, The Robot Who Learned to Hum",
 };
 const PHONE = "(max-width: 899px)"; // matches the breakpoint in mixtape.module.css
+const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Mixtape() {
   const [input, setInput] = useState(EMPTY);
@@ -32,6 +35,12 @@ export function Mixtape() {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const events = ["pointerup", "keydown"] as const;
+    events.forEach((event) => addEventListener(event, warmUp, { once: true }));
+    return () => events.forEach((event) => removeEventListener(event, warmUp));
+  }, []);
+
   // These run after the results or the error are on the page, so the scroll lands in the right place.
   useEffect(() => {
     if (release && matchMedia(PHONE).matches) card.current?.scrollIntoView();
@@ -44,7 +53,8 @@ export function Mixtape() {
 
   function flipTo(kind: ReleaseInput["kind"]) {
     set({ kind });
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    playFlip();
+    if (prefersStill()) return;
     const turn = (deg: number, offset: number) => ({ transform: `perspective(1400px) rotateY(${deg}deg)`, offset });
     // Edge-on at the halfway point, then in from the other side, so the text never shows mirrored.
     form.current?.animate([turn(0, 0), turn(90, 0.5), turn(-90, 0.5), turn(0, 1)], { duration: 480, easing: "ease-in-out" });
@@ -55,13 +65,20 @@ export function Mixtape() {
     if (writing) return;
     setWriting(true);
     setError("");
+    startTape();
     if (matchMedia(PHONE).matches) form.current?.scrollIntoView({ block: "nearest" });
     try {
       const res = await fetch("/api/release", { method: "POST", body: JSON.stringify(input) });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) throw new Error(data?.error ?? "Something went wrong while writing. Try again.");
       setRelease(data);
+      stopTape();
+      if (!prefersStill()) {
+        playCardSlide();
+        penTimes(data.titles).forEach(({ delay, length }) => playPen(delay, length));
+      }
     } catch (e) {
+      stopTape(true);
       // fetch throws a TypeError when the network is down
       setError(e instanceof TypeError ? "You seem to be offline. Check your connection, then try again." : (e as Error).message);
     } finally {
@@ -75,7 +92,10 @@ export function Mixtape() {
     <main className={styles.page}>
       <form ref={form} onSubmit={write} className={styles.cassette}>
         <div className={styles.label}>
-          <h1>Mixtape title generator</h1>
+          <div className={styles.titleStrip}>
+            <h1>Mixtape title generator</h1>
+            <SoundButton />
+          </div>
           <div className={styles.fields}>
             <div>
               <label htmlFor="topic">What is your release about?</label>
@@ -139,6 +159,7 @@ export function Mixtape() {
           <button type="button" className={styles.edit} onClick={() => topic.current?.focus()}>
             <Reel spinning={writing} /><span>Edit tape</span>
           </button>
+          <SoundButton />
           <button type="button" className={styles.again} aria-disabled={writing} onClick={() => form.current?.requestSubmit()}>
             {writing ? "Writing…" : "Write again"}
           </button>
