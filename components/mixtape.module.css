@@ -85,7 +85,11 @@
   font-weight: 700;
 }
 
-.write[aria-disabled="true"], .again[aria-disabled="true"] { cursor: progress; opacity: 0.75; }
+/* A tape deck key: it goes down when pressed and stays down while the tape runs. */
+.write { box-shadow: 0 6px 0 #8a1a39; }
+.write:active, .write[aria-disabled="true"] { box-shadow: 0 1px 0 #8a1a39; translate: 0 5px; }
+.write[aria-disabled="true"], .again[aria-disabled="true"] { cursor: progress; background: #a81e46; }
+.copy:active, .boxedButton:active, .edit:active, .again:active { translate: 0 2px; }
 .cassette :is(.write, textarea, select):focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .label :is(textarea, select):focus-visible { outline-color: var(--ink); }
 .error { margin: 0; padding: 10px 12px; border-radius: 8px; color: var(--ink); background: var(--yellow); font-weight: 600; }
@@ -93,21 +97,31 @@
 
 /* Card */
 
+.slot { min-width: 0; scroll-margin-top: 12px; }
+
 .card {
-  min-width: 0;
   border-left: clamp(12px, 4vw, 52px) solid var(--pink);
   border-radius: 6px;
   background: var(--paper);
-  scroll-margin-top: 12px;
 }
+
+/* Reduced motion keeps the card in place and dims it. Moving versions are at the end of this file. */
+.slot[aria-busy="true"] .card { opacity: 0.5; }
 
 .cardBody { display: grid; gap: 28px; padding: clamp(16px, 2.6vw, 32px); }
 .cardBody > * { min-width: 0; }
 .tracks { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tracks + .small { margin-top: -18px; }
 
-.track { position: relative; display: flex; align-items: center; border-bottom: 1.5px solid #9db0c9; }
-.track:has(:checked) { background: var(--yellow); }
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-bottom: 1.5px solid #9db0c9;
+  background: linear-gradient(var(--yellow) 0 0) no-repeat 0 / 0% 100%;
+}
+
+.track:has(:checked) { background-size: 100% 100%; }
 .track:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
 
 .track label {
@@ -156,6 +170,7 @@
 .columns section > h2 + p { margin-top: 0; }
 
 .cover {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -177,6 +192,23 @@
 
 .cover .window { padding: 1.5cqi; }
 .cover .window svg { width: 11cqi; }
+.play { position: absolute; inset: 0; width: 17cqi; margin: auto; }
+
+.length {
+  position: absolute;
+  right: 2cqi;
+  bottom: 2cqi;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.8);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.thumbnailText { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; border-top: 1.5px solid #9db0c9; }
+.thumbnailText p { margin: 8px 0; }
+.thumbnailText strong { display: block; }
 
 .columns .previewTitle {
   display: -webkit-box;
@@ -238,4 +270,44 @@
 /* Only stick when the whole cassette fits, so the button never ends up out of reach. */
 @media (min-width: 900px) and (min-height: 780px) {
   .cassette { position: sticky; top: 24px; }
+}
+
+/* Motion */
+
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes write-in { from { background-size: 0% 100%; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .write { transition: translate 90ms ease-out, box-shadow 90ms ease-out; }
+  .track { transition: background-size 260ms ease-out; }
+
+  /* Pausing, rather than removing, stops the reels where they are. */
+  .reel { animation: spin 1.8s linear infinite paused; }
+  .reel + .reel { animation-duration: 1.3s; }
+  .reel[data-spinning="true"] { animation-play-state: running; }
+
+  /* Painting the letters with a growing background writes wrapped titles line by line. */
+  .ink {
+    color: transparent;
+    background: linear-gradient(var(--ink) 0 0) no-repeat 0 / 100% 100%;
+    background-clip: text;
+    animation: write-in var(--time) linear var(--delay) backwards;
+  }
+
+  /* The card feeds back into the cassette while the tape runs, leaving an edge showing.
+     The -24px and -32px below are the gap between the two, so the edge touches the cassette. */
+  .card { clip-path: inset(0 round 6px); transition: translate 650ms cubic-bezier(0.2, 0.8, 0.3, 1), clip-path 650ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .slot[aria-busy="true"] .card { opacity: 1; transition-duration: 420ms; transition-timing-function: ease-in; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
+  .card { transition-duration: 900ms; transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  .slot[aria-busy="true"] .card { translate: 0 -24px; clip-path: inset(0 24px calc(100% - 16px) round 0 0 6px 6px); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
+  .slot[aria-busy="true"] .card {
+    translate: calc(28px - 32px - 100%);
+    clip-path: inset(32px 0 max(32px, 100% - 420px) calc(100% - 28px) round 0 6px 6px 0);
+  }
 }

@@ -42,11 +42,20 @@ export function Mixtape() {
 
   const set = (change: Partial<ReleaseInput>) => setInput((old) => ({ ...old, ...change }));
 
+  function flipTo(kind: ReleaseInput["kind"]) {
+    set({ kind });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const turn = (deg: number, offset: number) => ({ transform: `perspective(1400px) rotateY(${deg}deg)`, offset });
+    // Edge-on at the halfway point, then in from the other side, so the text never shows mirrored.
+    form.current?.animate([turn(0, 0), turn(90, 0.5), turn(-90, 0.5), turn(0, 1)], { duration: 480, easing: "ease-in-out" });
+  }
+
   async function write(event: FormEvent) {
     event.preventDefault();
     if (writing) return;
     setWriting(true);
     setError("");
+    if (matchMedia(PHONE).matches) form.current?.scrollIntoView({ block: "nearest" });
     try {
       const res = await fetch("/api/release", { method: "POST", body: JSON.stringify(input) });
       const data = await res.json().catch(() => null);
@@ -60,7 +69,7 @@ export function Mixtape() {
     }
   }
 
-  const status = writing ? "Finding popular videos and writing your titles…" : release && !error ? "Your 5 titles are ready." : "";
+  const status = writing ? "Finding popular videos and writing your titles. This takes about 10 seconds." : release && !error ? "Your 5 titles are ready." : "";
 
   return (
     <main className={styles.page}>
@@ -87,12 +96,12 @@ export function Mixtape() {
             </div>
           </div>
         </div>
-        <div className={styles.window}><Reel /><Reel /></div>
+        <div className={styles.window}><Reel spinning={writing} /><Reel spinning={writing} /></div>
         <fieldset className={styles.sides}>
           <legend className={styles.hidden}>Type of release</legend>
           {(["song", "film"] as const).map((kind) => (
             <label key={kind}>
-              <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => set({ kind })} />
+              <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => flipTo(kind)} />
               {kind === "song" ? "Side A: song" : "Side B: film"}
             </label>
           ))}
@@ -102,35 +111,33 @@ export function Mixtape() {
         <p role="status" className={styles.status}>{status}</p>
       </form>
 
-      <div ref={card} className={styles.card} aria-busy={writing}>
-        <div className={styles.cardBody}>
-          {release && !writing ? (
-            // A new key resets the picked title for each new release.
-            <Results key={release.titles.join()} release={release} />
-          ) : (
-            <div>
-              <h2 className={styles.heading}>Tracklist</h2>
-              <ol className={styles.blankTracks} aria-hidden="true">
-                {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}
-              </ol>
-              {writing ? <p>This takes about 10 seconds.</p> : (
-                <>
-                  <p>Fill in the cassette and press Write titles. You get 5 titles, a description, hashtags, and the popular videos behind the advice.</p>
-                  <button type="button" className={styles.boxedButton}
-                    onClick={() => { setInput(EXAMPLE); topic.current?.focus(); }}>
-                    Fill in an example
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+      <div ref={card} className={styles.slot} aria-busy={writing}>
+        <div className={styles.card} inert={writing}>
+          <div className={styles.cardBody}>
+            {release ? (
+              // A new key resets the picked title and writes the titles out again.
+              <Results key={release.titles.join()} release={release} />
+            ) : (
+              <div>
+                <h2 className={styles.heading}>Tracklist</h2>
+                <ol className={styles.blankTracks} aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}
+                </ol>
+                <p>Fill in the cassette and press Write titles. You get 5 titles, a description, hashtags, and the popular videos behind the advice.</p>
+                <button type="button" className={styles.boxedButton}
+                  onClick={() => { setInput(EXAMPLE); topic.current?.focus(); }}>
+                  Fill in an example
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {release && !cassetteVisible && (
         <div className={styles.miniBar}>
           <button type="button" className={styles.edit} onClick={() => topic.current?.focus()}>
-            <Reel /><span>Edit tape</span>
+            <Reel spinning={writing} /><span>Edit tape</span>
           </button>
           <button type="button" className={styles.again} aria-disabled={writing} onClick={() => form.current?.requestSubmit()}>
             {writing ? "Writing…" : "Write again"}
