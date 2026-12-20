@@ -4,6 +4,8 @@ type Options = {
   timeoutSeconds: number;
   /** Reuses the answer to an identical request for this long. */
   cacheSeconds?: number;
+  /** Pauses, then asks both again if neither answers. They are sometimes overloaded for a moment. */
+  retry?: boolean;
 };
 
 async function post(url: string, headers: Record<string, string>, body: unknown, options: Options) {
@@ -66,6 +68,10 @@ export async function askAI<T>(
     } catch (error) {
       console.warn(`${writtenBy} failed:`, error instanceof Error ? error.message : error);
     }
+  }
+  if (options.retry) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return askAI(prompt, schema, parse, { ...options, retry: false });
   }
   throw new Error("Both AI services failed");
 }

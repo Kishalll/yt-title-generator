@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { playCardSlide, playFlip, playPen, startTape, stopTape, warmUp } from "@/lib/sound";
 import { LIMITS, TONES, type Release, type ReleaseInput } from "@/lib/types";
 import { Checklist } from "./Checklist";
@@ -20,8 +20,19 @@ const EXAMPLE: ReleaseInput = {
 const PHONE = "(max-width: 899px)"; // matches the breakpoint in mixtape.module.css
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const never = () => () => {};
+
+/** What the visitor typed before the scripts were running, which React would otherwise wipe. */
+function startingInput(): ReleaseInput {
+  const form = typeof document === "undefined" ? null : document.querySelector("form");
+  return form ? { ...EMPTY, ...Object.fromEntries(new FormData(form)) } : EMPTY;
+}
+
 export function Mixtape() {
-  const [input, setInput] = useState(EMPTY);
+  // False until the scripts are running. Submitting before then would reload the page and lose the text.
+  const loaded = useSyncExternalStore(never, () => true, () => false);
+  const [input, setInput] = useState(startingInput);
+  const shown = loaded ? input : EMPTY; // the first render has to match the server
   const [release, setRelease] = useState<Release | null>(null);
   const [picked, setPicked] = useState(0);
   const [writing, setWriting] = useState(false);
@@ -98,18 +109,18 @@ export function Mixtape() {
         <form ref={form} onSubmit={write} className={styles.cassette}>
           <div className={styles.label}>
             <div className={styles.titleStrip}>
-              <h1>Mixtape title generator</h1>
+              <h1>YouTube title generator</h1>
               <SoundButton />
             </div>
             <div className={styles.fields}>
               <div>
                 <label htmlFor="topic">What is your release about?</label>
                 <textarea id="topic" name="topic" ref={topic} required minLength={3} maxLength={LIMITS.topic} rows={2}
-                  value={input.topic} onChange={(e) => set({ topic: e.target.value })} />
+                  value={shown.topic} onChange={(e) => set({ topic: e.target.value })} />
               </div>
               <div>
                 <label htmlFor="tone">Tone</label>
-                <select id="tone" name="tone" value={input.tone}
+                <select id="tone" name="tone" value={shown.tone}
                   onChange={(e) => set({ tone: e.target.value as ReleaseInput["tone"] })}>
                   {TONES.map((tone) => <option key={tone}>{tone}</option>)}
                 </select>
@@ -117,7 +128,7 @@ export function Mixtape() {
               <div>
                 <label htmlFor="past">Past titles to match (optional)</label>
                 <textarea id="past" name="past" maxLength={LIMITS.past} rows={2}
-                  value={input.past} onChange={(e) => set({ past: e.target.value })} />
+                  value={shown.past} onChange={(e) => set({ past: e.target.value })} />
               </div>
             </div>
           </div>
@@ -126,12 +137,12 @@ export function Mixtape() {
             <legend className={styles.hidden}>Type of release</legend>
             {(["song", "film"] as const).map((kind) => (
               <label key={kind}>
-                <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => flipTo(kind)} />
+                <input type="radio" name="kind" value={kind} className={styles.hidden} checked={shown.kind === kind} onChange={() => flipTo(kind)} />
                 {kind === "song" ? "Side A: song" : "Side B: film"}
               </label>
             ))}
           </fieldset>
-          <button type="submit" className={styles.write} aria-disabled={writing}>{writing ? "Writing…" : "Write titles"}</button>
+          <button type="submit" className={styles.write} disabled={!loaded} aria-disabled={writing}>{writing ? "Writing…" : "Write titles"}</button>
           {error && <p ref={alert} role="alert" className={styles.error}>{error}</p>}
           <p role="status" className={styles.status}>{status}</p>
         </form>

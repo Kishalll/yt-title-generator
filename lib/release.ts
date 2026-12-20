@@ -132,6 +132,6 @@ export async function writeRelease(input: ReleaseInput): Promise<Release> {
   }
 
   const { answer, writtenBy } = await askAI(
-    releasePrompt(input, videos), releaseSchema, (raw) => parseRelease(raw, videos), { timeoutSeconds: 15 });
+    releasePrompt(input, videos), releaseSchema, (raw) => parseRelease(raw, videos), { timeoutSeconds: 15, retry: true });
   return { ...answer, videos, references, writtenBy };
 }

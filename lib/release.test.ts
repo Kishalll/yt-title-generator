@@ -76,7 +76,14 @@ test("still writes titles when YouTube fails or finds nothing", async () => {
   assert.equal((await writeRelease(input)).references, "none");
 });
 
-test("fails when both AIs fail", async () => {
+test("tries again when both AIs are overloaded for a moment", async () => {
+  let busy = 2;
+  const flaky = (prompt: string) => (prompt.startsWith("Write one") ? answer(prompt) : busy-- > 0 ? 503 : answer(prompt));
+  replies.nim = replies.gemini = flaky;
+  assert.equal((await writeRelease(input)).titles.length, 5);
+});
+
+test("fails when both AIs keep failing", async () => {
   replies.gemini = replies.nim = () => 500;
   await assert.rejects(writeRelease(input), /Both AI services failed/);
   assert.ok(calls.includes("search:a lost satellite"), "searches with the topic itself");

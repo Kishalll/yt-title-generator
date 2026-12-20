@@ -22,5 +22,8 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.6"
   }
 }
