@@ -6,7 +6,7 @@ import { toMinutes } from "./youtube.ts";
 
 const input: ReleaseInput = { topic: "a lost satellite", kind: "song", tone: "Dreamy", past: "" };
 const good = {
-  titles: ["One", "Two", "Three", "Four", "Five"],
+  titles: ["one", "Two", "Three", "Four", "Five"],
   description: "A song.",
   hashtags: ["#AI Music", "space", "#space", "#" + "x".repeat(31)],
   thumbnailText: "Still calling",
@@ -81,8 +81,9 @@ test("fails when both AIs fail", async () => {
   assert.ok(calls.includes("search:a lost satellite"), "searches with the topic itself");
 });
 
-test("parseRelease cleans hashtags and drops notes without a real reference", () => {
+test("parseRelease capitalizes titles, cleans hashtags and drops notes without a real reference", () => {
   const release = parseRelease(good, 2);
+  assert.equal(release.titles[0], "One");
   assert.deepEqual(release.hashtags, ["#AIMusic", "#space"]);
   assert.deepEqual(release.notes, [{ kind: "do", text: "Ask a question.", video: 0 }]);
 });

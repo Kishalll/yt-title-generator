@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { LIMITS, TONES, type Release, type ReleaseInput } from "@/lib/types";
+import { Reel } from "./Reel";
+import { Results } from "./Results";
+import styles from "./mixtape.module.css";
+
+const EMPTY: ReleaseInput = { topic: "", kind: "song", tone: "Cinematic", past: "" };
+const EXAMPLE: ReleaseInput = {
+  topic: "a satellite that keeps singing after it loses contact with Earth",
+  kind: "song",
+  tone: "Dreamy",
+  past: "I Gave a Lighthouse a Voice, The Robot Who Learned to Hum",
+};
+const PHONE = "(max-width: 899px)"; // matches the breakpoint in mixtape.module.css
+
+export function Mixtape() {
+  const [input, setInput] = useState(EMPTY);
+  const [release, setRelease] = useState<Release | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState("");
+  const [cassetteVisible, setCassetteVisible] = useState(true);
+  const form = useRef<HTMLFormElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const topic = useRef<HTMLTextAreaElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setCassetteVisible(entry.isIntersecting));
+    observer.observe(form.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  // These run after the results or the error are on the page, so the scroll lands in the right place.
+  useEffect(() => {
+    if (release && matchMedia(PHONE).matches) card.current?.scrollIntoView();
+  }, [release]);
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
+
+  const set = (change: Partial<ReleaseInput>) => setInput((old) => ({ ...old, ...change }));
+
+  async function write(event: FormEvent) {
+    event.preventDefault();
+    if (writing) return;
+    setWriting(true);
+    setError("");
+    try {
+      const res = await fetch("/api/release", { method: "POST", body: JSON.stringify(input) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(data?.error ?? "Something went wrong while writing. Try again.");
+      setRelease(data);
+    } catch (e) {
+      // fetch throws a TypeError when the network is down
+      setError(e instanceof TypeError ? "You seem to be offline. Check your connection, then try again." : (e as Error).message);
+    } finally {
+      setWriting(false);
+    }
+  }
+
+  const status = writing ? "Finding popular videos and writing your titles…" : release && !error ? "Your 5 titles are ready." : "";
+
+  return (
+    <main className={styles.page}>
+      <form ref={form} onSubmit={write} className={styles.cassette}>
+        <div className={styles.label}>
+          <h1>Mixtape title generator</h1>
+          <div className={styles.fields}>
+            <div>
+              <label htmlFor="topic">What is your release about?</label>
+              <textarea id="topic" name="topic" ref={topic} required minLength={3} maxLength={LIMITS.topic} rows={2}
+                value={input.topic} onChange={(e) => set({ topic: e.target.value })} />
+            </div>
+            <div>
+              <label htmlFor="tone">Tone</label>
+              <select id="tone" name="tone" value={input.tone}
+                onChange={(e) => set({ tone: e.target.value as ReleaseInput["tone"] })}>
+                {TONES.map((tone) => <option key={tone}>{tone}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="past">Past titles to match (optional)</label>
+              <textarea id="past" name="past" maxLength={LIMITS.past} rows={2}
+                value={input.past} onChange={(e) => set({ past: e.target.value })} />
+            </div>
+          </div>
+        </div>
+        <div className={styles.window}><Reel /><Reel /></div>
+        <fieldset className={styles.sides}>
+          <legend className={styles.hidden}>Type of release</legend>
+          {(["song", "film"] as const).map((kind) => (
+            <label key={kind}>
+              <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => set({ kind })} />
+              {kind === "song" ? "Side A: song" : "Side B: film"}
+            </label>
+          ))}
+        </fieldset>
+        <button type="submit" className={styles.write} aria-disabled={writing}>{writing ? "Writing…" : "Write titles"}</button>
+        {error && <p ref={alert} role="alert" className={styles.error}>{error}</p>}
+        <p role="status" className={styles.status}>{status}</p>
+      </form>
+
+      <div ref={card} className={styles.card} aria-busy={writing}>
+        <div className={styles.cardBody}>
+          {release && !writing ? (
+            // A new key resets the picked title for each new release.
+            <Results key={release.titles.join()} release={release} />
+          ) : (
+            <div>
+              <h2 className={styles.heading}>Tracklist</h2>
+              <ol className={styles.blankTracks} aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}
+              </ol>
+              {writing ? <p>This takes about 10 seconds.</p> : (
+                <>
+                  <p>Fill in the cassette and press Write titles. You get 5 titles, a description, hashtags, and the popular videos behind the advice.</p>
+                  <button type="button" className={styles.boxedButton}
+                    onClick={() => { setInput(EXAMPLE); topic.current?.focus(); }}>
+                    Fill in an example
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {release && !cassetteVisible && (
+        <div className={styles.miniBar}>
+          <button type="button" className={styles.edit} onClick={() => topic.current?.focus()}>
+            <Reel /><span>Edit tape</span>
+          </button>
+          <button type="button" className={styles.again} aria-disabled={writing} onClick={() => form.current?.requestSubmit()}>
+            {writing ? "Writing…" : "Write again"}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

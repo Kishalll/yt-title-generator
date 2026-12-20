@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Familjen_Grotesk, Kalam } from "next/font/google";
 import "./globals.css";
 
@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   title: "Mixtape title generator",
   description: "YouTube titles for your next song or short film, backed by videos people already watch.",
 };
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#bcd3dc" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

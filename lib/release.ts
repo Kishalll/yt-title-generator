@@ -52,10 +52,10 @@ Release: ${JSON.stringify({ topic, tone })}
 Past titles whose style to match: ${past ? JSON.stringify(past) : "none"}
 Popular reference videos: ${videos.length ? JSON.stringify(videos.map((v, i) => ({ video: i + 1, title: v.title, channel: v.channel, views: v.views }))) : "none"}
 
-titles: exactly 5, each taking a clearly different angle. Aim for under 60 characters and never pass ${LIMITS.title}. Learn from the references but never copy them. Promise only what the release contains.
+titles: exactly 5, each taking a clearly different angle. Aim for under 60 characters and never pass ${LIMITS.title}. Learn from the references but never copy them. Promise only what the release contains. Use Title Case.
 description: 2 or 3 plain sentences about the release. Invent no names, dates, credits or links.
 hashtags: 5, each starting with #.
-thumbnailText: 2 to 4 words that add to the title instead of repeating it.
+thumbnailText: 2 to 4 words in Title Case that add to the title instead of repeating it.
 notes: ${
     videos.length
       ? `4 short notes for the studio: 2 "pattern", 1 "do" and 1 "avoid", each from a different reference. Set video to that reference's number, but do not write the number in the text.
@@ -67,14 +67,16 @@ Use one or two plain sentences each. A note that would fit any release is useles
 
 const clean = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
 /** Checks an AI answer. Throws when it can't be shown, so the next AI gets a turn. */
 export function parseRelease(answer: unknown, videoCount: number) {
   const raw = (answer ?? {}) as Record<string, unknown>;
   const array = (value: unknown) => (Array.isArray(value) ? value : []);
 
-  const titles = [...new Set(array(raw.titles).map(clean))].filter((t) => t && t.length <= LIMITS.title);
+  const titles = [...new Set(array(raw.titles).map((t) => capitalize(clean(t))))].filter((t) => t && t.length <= LIMITS.title);
   const description = clean(raw.description);
-  const thumbnailText = clean(raw.thumbnailText);
+  const thumbnailText = capitalize(clean(raw.thumbnailText));
   if (titles.length < 5) throw new Error(`only ${titles.length} usable titles`);
   if (!description || !thumbnailText) throw new Error("missing description or thumbnail text");
 
