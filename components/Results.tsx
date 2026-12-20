@@ -64,17 +64,18 @@ export function Results({ release, picked, onPick }: Props) {
           </div>
           <p className={styles.previewTitle}>{title}</p>
           <p className={styles.small}>Your channel</p>
-          <div className={styles.thumbnailText}>
-            <p>Suggested thumbnail text <strong>{release.thumbnailText}</strong></p>
-            <CopyButton text={release.thumbnailText} label="Copy" what={release.thumbnailText} />
-          </div>
         </section>
         <section>
           <h2 className={styles.heading}>Liner notes</h2>
           <p>{release.description}</p>
           <p className={styles.tags}>{release.hashtags.join(" ")}</p>
-          <CopyButton text={description} label="Copy description" what="with hashtags" boxed />
         </section>
+      </div>
+
+      <div className={styles.copyRow}>
+        <p>Suggested thumbnail text: <strong>{release.thumbnailText}</strong></p>
+        <CopyButton text={release.thumbnailText} label="Copy" what={release.thumbnailText} />
+        <CopyButton text={description} label="Copy description" what="with hashtags" boxed />
       </div>
     </>
   );

@@ -6,7 +6,7 @@
   padding: clamp(12px, 3.5vw, 44px);
 }
 
-/* The cassette sticks inside this, so it never slides over the full-width sections below. */
+/* The cassette and the card, side by side and equally tall on wide screens. */
 .deck { display: grid; gap: inherit; min-width: 0; }
 
 .hidden {
@@ -76,6 +76,10 @@
 .window { display: flex; justify-content: center; gap: 18%; padding: 8px; border-radius: 40px; background: #3a4870; }
 .window svg { width: 52px; }
 
+/* The window takes up any spare height, and the reels grow with it. */
+.cassette > .window { flex: 1 0 68px; container-type: size; align-items: center; }
+.cassette > .window svg { width: min(100cqh, 36cqw); }
+
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; border: 0; }
 
 .sides label {
@@ -114,9 +118,11 @@
 
 /* Card */
 
-.slot { min-width: 0; scroll-margin-top: 12px; }
+.slot { display: grid; min-width: 0; scroll-margin-top: 12px; }
 
 .card {
+  display: grid;
+  min-width: 0;
   border-left: clamp(12px, 4vw, 52px) solid var(--pink);
   border-radius: 6px;
   background: var(--paper);
@@ -125,7 +131,7 @@
 /* Reduced motion keeps the card in place and dims it. Moving versions are at the end of this file. */
 .slot[aria-busy="true"] .card { opacity: 0.5; }
 
-.cardBody { display: grid; gap: 28px; padding: clamp(16px, 2.6vw, 32px); }
+.cardBody { display: grid; align-content: space-between; gap: 28px; padding: clamp(16px, 2.6vw, 32px); }
 .cardBody > * { min-width: 0; }
 .tracks { min-width: 0; margin: 0; padding: 0; border: 0; }
 .tracks + .small { margin-top: -18px; }
@@ -174,8 +180,14 @@
   font-weight: 600;
 }
 
-.blankTracks { margin: 0 0 20px; padding: 0; list-style: none; }
+.blank { display: flex; flex-direction: column; align-items: start; height: 100%; }
+.cardBody:has(> .blank) { align-content: stretch; }
+.blank p { margin: 0 0 16px; }
+.blankTracks { display: flex; flex: 1; flex-direction: column; width: 100%; margin: 0 0 20px; padding: 0; list-style: none; }
 .blankTracks li {
+  display: flex;
+  flex: 1;
+  align-items: end;
   padding: 13px 8px;
   border-bottom: 1.5px solid #9db0c9;
   color: var(--pink);
@@ -209,7 +221,7 @@
 
 .cover .window { padding: 1.5cqi; }
 .cover .window svg { width: 11cqi; }
-.play { position: absolute; inset: 0; width: 17cqi; margin: auto; }
+.play { position: absolute; inset: auto 0 3.5cqi; width: 17cqi; margin: 0 auto; } /* between the reels, clear of the text */
 
 .length {
   position: absolute;
@@ -223,9 +235,9 @@
   font-weight: 600;
 }
 
-.thumbnailText { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; border-top: 1.5px solid #9db0c9; }
-.thumbnailText p { margin: 8px 0; }
-.thumbnailText strong { display: block; }
+.copyRow { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: -8px; padding-top: 14px; border-top: 1.5px solid #9db0c9; }
+.copyRow p { margin: 0; }
+.copyRow .boxedButton { margin-left: auto; }
 
 .columns .previewTitle {
   display: -webkit-box;
@@ -315,20 +327,15 @@
 .again { padding: 0 20px; border: 0; background: var(--pink); }
 .miniBar button:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
 
-@media (max-width: 899px) {
+@media (max-width: 1079px) {
   .page:has(.miniBar) { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1080px) {
   .videos { grid-template-columns: repeat(var(--count), minmax(0, 300px)); }
   .page { gap: 32px; }
-  .deck { grid-template-columns: minmax(320px, 1fr) minmax(0, 2.1fr); align-items: start; }
+  .deck { grid-template-columns: minmax(320px, 1fr) minmax(0, 2.1fr); }
   .miniBar { display: none; }
-}
-
-/* Only stick when the whole cassette fits, so the button never ends up out of reach. */
-@media (min-width: 900px) and (min-height: 780px) {
-  .cassette { position: sticky; top: 24px; }
 }
 
 /* Motion */
@@ -377,13 +384,13 @@
   .slot[aria-busy="true"] .card { opacity: 1; transition-duration: 420ms; transition-timing-function: ease-in; }
 }
 
-@media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
+@media (prefers-reduced-motion: no-preference) and (max-width: 1079px) {
   .confetti i { animation-delay: calc(450ms + var(--turn) * 250ms); } /* waits for the scroll back up */
   .card { transition-duration: 900ms; transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
   .slot[aria-busy="true"] .card { translate: 0 -24px; clip-path: inset(0 24px calc(100% - 16px) round 0 0 6px 6px); }
 }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 900px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 1080px) {
   .slot[aria-busy="true"] .card {
     translate: calc(28px - 32px - 100%);
     clip-path: inset(32px 0 max(32px, 100% - 420px) calc(100% - 28px) round 0 6px 6px 0);

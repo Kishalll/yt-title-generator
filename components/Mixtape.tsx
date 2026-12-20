@@ -17,7 +17,7 @@ const EXAMPLE: ReleaseInput = {
   tone: "Dreamy",
   past: "I Gave a Lighthouse a Voice, The Robot Who Learned to Hum",
 };
-const PHONE = "(max-width: 899px)"; // matches the breakpoint in mixtape.module.css
+const PHONE = "(max-width: 1079px)"; // matches the breakpoint in mixtape.module.css
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const never = () => () => {};
@@ -154,7 +154,7 @@ export function Mixtape() {
                 // A new key writes the titles out again.
                 <Results key={release.titles.join()} release={release} picked={picked} onPick={setPicked} />
               ) : (
-                <div>
+                <div className={styles.blank}>
                   <h2 className={styles.heading}>Tracklist</h2>
                   <ol className={styles.blankTracks} aria-hidden="true">
                     {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}

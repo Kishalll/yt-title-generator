@@ -18,7 +18,7 @@
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1079px) {
   html {
     scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
