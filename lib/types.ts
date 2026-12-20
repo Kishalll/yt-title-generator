@@ -16,11 +16,12 @@ export type Video = {
   thumbnail: string;
 };
 
-export type Note = {
-  kind: "pattern" | "do" | "avoid";
-  text: string;
-  /** Index into Release.videos */
-  video: number;
+export type Tip = {
+  kind: "idea" | "yours" | "avoid";
+  tip: string;
+  why: string;
+  /** Index into Release.videos. Missing on a standard tip. */
+  video?: number;
 };
 
 export type Release = {
@@ -28,7 +29,8 @@ export type Release = {
   description: string;
   hashtags: string[];
   thumbnailText: string;
-  notes: Note[];
+  /** Always one of each kind, in the order above. */
+  tips: Tip[];
   videos: Video[];
   /** "unavailable" means the YouTube request failed, "none" means it found nothing. */
   references: "found" | "none" | "unavailable";

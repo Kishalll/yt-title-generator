@@ -89,6 +89,24 @@ export function playPick() {
   thud(0, 0.04, 0.1, 700);
 }
 
+/** Four rising notes over a rustle of paper. */
+export function playCelebration() {
+  const { ctx, out } = start();
+  [523, 659, 784, 1047].forEach((pitch, i, notes) => {
+    const t = ctx.currentTime + 0.1 + i * 0.11;
+    const length = i === notes.length - 1 ? 0.9 : 0.3;
+    const tone = new OscillatorNode(ctx, { type: "triangle", frequency: pitch });
+    const gain = new GainNode(ctx, { gain: 0 });
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.22, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    tone.connect(gain).connect(out);
+    tone.start(t);
+    tone.stop(t + length);
+  });
+  rustle(0.05, 0.9, 0.16, 2400, 4200, 0.1);
+}
+
 /** Two clacks: the cassette turning over, then landing. */
 export function playFlip() {
   rustle(0, 0.05, 0.4, 2200);

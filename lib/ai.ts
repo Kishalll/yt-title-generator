@@ -53,14 +53,14 @@ async function askNim(prompt: string, schema: Schema, options: Options): Promise
   return data.choices[0].message.content;
 }
 
-/** Asks Gemini, then NVIDIA NIM. An answer that `parse` rejects counts as a failure. */
+/** Asks NVIDIA NIM, whose model gave better titles and tips in testing, then Gemini. An answer that `parse` rejects counts as a failure. */
 export async function askAI<T>(
   prompt: string,
   schema: Schema,
   parse: (answer: unknown) => T,
   options: Options,
 ): Promise<{ answer: T; writtenBy: Writer }> {
-  for (const [writtenBy, ask] of [["gemini", askGemini], ["nim", askNim]] as const) {
+  for (const [writtenBy, ask] of [["nim", askNim], ["gemini", askGemini]] as const) {
     try {
       return { answer: parse(JSON.parse(await ask(prompt, schema, options))), writtenBy };
     } catch (error) {

@@ -1,5 +1,5 @@
 import { askAI } from "./ai.ts";
-import { LIMITS, TONES, type Note, type Release, type ReleaseInput, type Video } from "./types.ts";
+import { LIMITS, TONES, type Release, type ReleaseInput, type Tip, type Video } from "./types.ts";
 import { findPopularVideos } from "./youtube.ts";
 
 /** Returns the checked form values, or a message for the visitor. */
@@ -31,7 +31,7 @@ const releaseSchema = object({
   description: text,
   hashtags: list(text),
   thumbnailText: text,
-  notes: list(object({ kind: { type: "string", enum: ["pattern", "do", "avoid"] }, text, video: { type: "integer" } })),
+  tips: list(object({ kind: { type: "string", enum: ["idea", "yours", "avoid"] }, tip: text, why: text, video: { type: "integer" } })),
 });
 
 function phrasePrompt({ topic, kind, tone }: ReleaseInput) {
@@ -56,21 +56,47 @@ titles: exactly 5, each taking a clearly different angle. Aim for under 60 chara
 description: 2 or 3 plain sentences about the release. Invent no names, dates, credits or links.
 hashtags: 5, each starting with #.
 thumbnailText: 2 to 4 words in Title Case that add to the title instead of repeating it.
-notes: ${
+tips: ${
     videos.length
-      ? `4 short notes for the studio: 2 "pattern", 1 "do" and 1 "avoid", each from a different reference. Set video to that reference's number, but do not write the number in the text.
-A "pattern" quotes the exact words in the reference title that do the work and says what they make a viewer expect or wonder. A "do" turns one of those ideas into a concrete move for this release, with example wording. An "avoid" names something in a reference title that would mislead viewers of this release, and says why.
-Use one or two plain sentences each. A note that would fit any release is useless. Write only about the creative words of a title. Skip artist and channel names, emojis, capital letters, hashtags, and labels such as "official video", "4K" or "short film". You only see titles, channels and view counts, so say nothing about how the videos look or sound, and do not claim to know why they got views.`
+      ? `exactly 3 pieces of general publishing advice, one of each kind, each from a different reference if you can:
+  "idea" is something the reference titles do well that is worth doing too. "yours" is a way for this release to stand out from them. "avoid" is a mistake that is easy to make with a title like these.
+  tip: an instruction of 3 to 7 everyday words. why: one plain sentence of at most 15 words saying how it helps. video: the number of the reference behind it.
+  Give ideas only. Never mention or quote a title, never suggest words, names or phrases to use, and give no examples. Every tip must suit all 5 titles you wrote, so that following it never means dropping one of them. You only see titles, channels and view counts, so say nothing about how the videos look or sound, and do not claim to know why they got views.`
       : "an empty list, because there are no references."
   }`;
 }
 
 const clean = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
+/** Shown when the AI leaves out a tip or breaks the rules for one. */
+const STANDARD_TIPS: Tip[] = [
+  { kind: "idea", tip: "Use plain, everyday words", why: "Simple titles are easier to remember, say out loud and search for." },
+  { kind: "yours", tip: "Give your story a character", why: "People care more when there is someone, or something, to follow." },
+  { kind: "avoid", tip: "Check every word fits the story", why: "One wrong word can make people expect a different video." },
+];
+
+// Words that can turn up in a title and in general advice alike.
+const GENERIC = new Set(`about after audio back before best classic down emotional every feat feel film from full have hear here into keep
+  like live look lyric lyrics make more music never official original over people short simple song songs sound still story that their them they
+  this time title titles video videos watch what when with word words world your`.split(/\s+/));
+const titleWords = (value: string) => value.toLowerCase().match(/[\p{L}\p{M}\p{N}]{4,}/gu) ?? [];
+
+/** Tips are ideas, not wording: no quotes, no examples and nothing lifted from a title. */
+function checkTips(raw: unknown[], titles: string[], videos: Video[]): Tip[] {
+  const taken = new Set([...titles, ...videos.map((v) => v.title)].flatMap(titleWords).filter((word) => !GENERIC.has(word)));
+  const tips = (raw as Partial<Tip>[]).map((item) => ({
+    kind: item?.kind, tip: capitalize(clean(item?.tip)).replace(/\.$/, ""), why: capitalize(clean(item?.why)), video: Number(item?.video) - 1,
+  }));
+  return STANDARD_TIPS.map((standard) => tips.find(({ kind, tip, why, video }) =>
+    kind === standard.kind && tip && why && tip.length <= 50 && why.length <= 130 && videos[video] &&
+    !/["“”«»]|\bfor example\b|\bsuch as\b|\be\.g\./i.test(`${tip} ${why}`) &&
+    !titleWords(`${tip} ${why}`).some((word) => taken.has(word))) as Tip | undefined ?? standard);
+}
+
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 /** Checks an AI answer. Throws when it can't be shown, so the next AI gets a turn. */
-export function parseRelease(answer: unknown, videoCount: number) {
+export function parseRelease(answer: unknown, videos: Video[]) {
   const raw = (answer ?? {}) as Record<string, unknown>;
   const array = (value: unknown) => (Array.isArray(value) ? value : []);
 
@@ -85,14 +111,7 @@ export function parseRelease(answer: unknown, videoCount: number) {
     .filter((tag) => tag && tag.length <= 30)
     .map((tag) => `#${tag}`);
   if (!hashtags.length) throw new Error("no usable hashtags");
-  const notes = (array(raw.notes) as Partial<Note>[])
-    .map((note) => ({ kind: note?.kind, text: clean(note?.text), video: Number(note?.video) - 1 }))
-    .filter((note): note is Note =>
-      ["pattern", "do", "avoid"].includes(note.kind ?? "") && note.text !== "" &&
-      Number.isInteger(note.video) && note.video >= 0 && note.video < videoCount);
-  if (videoCount && !notes.length) throw new Error("no notes that cite a reference");
-
-  return { titles: titles.slice(0, 5), description, hashtags: [...new Set(hashtags)].slice(0, 5), thumbnailText, notes };
+  return { titles: titles.slice(0, 5), description, hashtags: [...new Set(hashtags)].slice(0, 5), thumbnailText, tips: checkTips(array(raw.tips), titles, videos) };
 }
 
 export async function writeRelease(input: ReleaseInput): Promise<Release> {
@@ -113,6 +132,6 @@ export async function writeRelease(input: ReleaseInput): Promise<Release> {
   }
 
   const { answer, writtenBy } = await askAI(
-    releasePrompt(input, videos), releaseSchema, (raw) => parseRelease(raw, videos.length), { timeoutSeconds: 25 });
+    releasePrompt(input, videos), releaseSchema, (raw) => parseRelease(raw, videos), { timeoutSeconds: 15 });
   return { ...answer, videos, references, writtenBy };
 }

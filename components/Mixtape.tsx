@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { playCardSlide, playFlip, playPen, startTape, stopTape, warmUp } from "@/lib/sound";
 import { LIMITS, TONES, type Release, type ReleaseInput } from "@/lib/types";
+import { Checklist } from "./Checklist";
 import { Reel } from "./Reel";
 import { penTimes, Results } from "./Results";
+import { SimilarVideos } from "./SimilarVideos";
 import { SoundButton } from "./SoundButton";
 import styles from "./mixtape.module.css";
 
@@ -21,6 +23,7 @@ const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matche
 export function Mixtape() {
   const [input, setInput] = useState(EMPTY);
   const [release, setRelease] = useState<Release | null>(null);
+  const [picked, setPicked] = useState(0);
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState("");
   const [cassetteVisible, setCassetteVisible] = useState(true);
@@ -72,6 +75,7 @@ export function Mixtape() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) throw new Error(data?.error ?? "Something went wrong while writing. Try again.");
       setRelease(data);
+      setPicked(0);
       stopTape();
       if (!prefersStill()) {
         playCardSlide();
@@ -90,69 +94,84 @@ export function Mixtape() {
 
   return (
     <main className={styles.page}>
-      <form ref={form} onSubmit={write} className={styles.cassette}>
-        <div className={styles.label}>
-          <div className={styles.titleStrip}>
-            <h1>Mixtape title generator</h1>
-            <SoundButton />
-          </div>
-          <div className={styles.fields}>
-            <div>
-              <label htmlFor="topic">What is your release about?</label>
-              <textarea id="topic" name="topic" ref={topic} required minLength={3} maxLength={LIMITS.topic} rows={2}
-                value={input.topic} onChange={(e) => set({ topic: e.target.value })} />
+      <div className={styles.deck}>
+        <form ref={form} onSubmit={write} className={styles.cassette}>
+          <div className={styles.label}>
+            <div className={styles.titleStrip}>
+              <h1>Mixtape title generator</h1>
+              <SoundButton />
             </div>
-            <div>
-              <label htmlFor="tone">Tone</label>
-              <select id="tone" name="tone" value={input.tone}
-                onChange={(e) => set({ tone: e.target.value as ReleaseInput["tone"] })}>
-                {TONES.map((tone) => <option key={tone}>{tone}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="past">Past titles to match (optional)</label>
-              <textarea id="past" name="past" maxLength={LIMITS.past} rows={2}
-                value={input.past} onChange={(e) => set({ past: e.target.value })} />
-            </div>
-          </div>
-        </div>
-        <div className={styles.window}><Reel spinning={writing} /><Reel spinning={writing} /></div>
-        <fieldset className={styles.sides}>
-          <legend className={styles.hidden}>Type of release</legend>
-          {(["song", "film"] as const).map((kind) => (
-            <label key={kind}>
-              <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => flipTo(kind)} />
-              {kind === "song" ? "Side A: song" : "Side B: film"}
-            </label>
-          ))}
-        </fieldset>
-        <button type="submit" className={styles.write} aria-disabled={writing}>{writing ? "Writing…" : "Write titles"}</button>
-        {error && <p ref={alert} role="alert" className={styles.error}>{error}</p>}
-        <p role="status" className={styles.status}>{status}</p>
-      </form>
-
-      <div ref={card} className={styles.slot} aria-busy={writing}>
-        <div className={styles.card} inert={writing}>
-          <div className={styles.cardBody}>
-            {release ? (
-              // A new key resets the picked title and writes the titles out again.
-              <Results key={release.titles.join()} release={release} />
-            ) : (
+            <div className={styles.fields}>
               <div>
-                <h2 className={styles.heading}>Tracklist</h2>
-                <ol className={styles.blankTracks} aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}
-                </ol>
-                <p>Fill in the cassette and press Write titles. You get 5 titles, a description, hashtags, and the popular videos behind the advice.</p>
-                <button type="button" className={styles.boxedButton}
-                  onClick={() => { setInput(EXAMPLE); topic.current?.focus(); }}>
-                  Fill in an example
-                </button>
+                <label htmlFor="topic">What is your release about?</label>
+                <textarea id="topic" name="topic" ref={topic} required minLength={3} maxLength={LIMITS.topic} rows={2}
+                  value={input.topic} onChange={(e) => set({ topic: e.target.value })} />
               </div>
-            )}
+              <div>
+                <label htmlFor="tone">Tone</label>
+                <select id="tone" name="tone" value={input.tone}
+                  onChange={(e) => set({ tone: e.target.value as ReleaseInput["tone"] })}>
+                  {TONES.map((tone) => <option key={tone}>{tone}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="past">Past titles to match (optional)</label>
+                <textarea id="past" name="past" maxLength={LIMITS.past} rows={2}
+                  value={input.past} onChange={(e) => set({ past: e.target.value })} />
+              </div>
+            </div>
+          </div>
+          <div className={styles.window}><Reel spinning={writing} /><Reel spinning={writing} /></div>
+          <fieldset className={styles.sides}>
+            <legend className={styles.hidden}>Type of release</legend>
+            {(["song", "film"] as const).map((kind) => (
+              <label key={kind}>
+                <input type="radio" name="kind" className={styles.hidden} checked={input.kind === kind} onChange={() => flipTo(kind)} />
+                {kind === "song" ? "Side A: song" : "Side B: film"}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" className={styles.write} aria-disabled={writing}>{writing ? "Writing…" : "Write titles"}</button>
+          {error && <p ref={alert} role="alert" className={styles.error}>{error}</p>}
+          <p role="status" className={styles.status}>{status}</p>
+        </form>
+
+        <div ref={card} className={styles.slot} aria-busy={writing}>
+          <div className={styles.card} inert={writing}>
+            <div className={styles.cardBody}>
+              {release ? (
+                // A new key writes the titles out again.
+                <Results key={release.titles.join()} release={release} picked={picked} onPick={setPicked} />
+              ) : (
+                <div>
+                  <h2 className={styles.heading}>Tracklist</h2>
+                  <ol className={styles.blankTracks} aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((n) => <li key={n}>{n}</li>)}
+                  </ol>
+                  <p>Fill in the cassette and press Write titles. You get 5 titles, a description, hashtags, popular videos like yours, and tips to check before you publish.</p>
+                  <button type="button" className={styles.boxedButton}
+                    onClick={() => { setInput(EXAMPLE); topic.current?.focus(); }}>
+                    Fill in an example
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      {release && (
+        <section className={styles.similar} inert={writing}>
+          <SimilarVideos release={release} />
+        </section>
+      )}
+
+      {release && (
+        // A new key clears the ticks for each new release.
+        <section key={release.titles.join()} className={styles.checklist} inert={writing}>
+          <Checklist release={release} title={release.titles[picked]} />
+        </section>
+      )}
 
       {release && !cassetteVisible && (
         <div className={styles.miniBar}>
