@@ -1,0 +1,15 @@
+:root {
+  --sky: #bcd3dc;
+  --ink: #1d2a4d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--sky);
+  font-family: var(--font-sans), sans-serif;
+}
